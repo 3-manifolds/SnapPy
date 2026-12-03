@@ -93,6 +93,12 @@
 SNAPPEA_NAMESPACE_BEGIN_SCOPE
 
 /*
+ *  Array slot for a vertex's cusp_index: real cusps 0 .. num_cusps - 1,
+ *  then finite vertices (cusp_index -1, -2, ...).
+ */
+#define CUSP_SLOT(m, i) ((i) >= 0 ? (i) : (m)->num_cusps - 1 - (i))
+
+/*
  *  If you are not familiar with SnapPea's "Extra" field in
  *  the Tetrahedron data structure, please see the explanation
  *  preceding the Extra typedef in kernel_typedefs.h.
@@ -203,6 +209,7 @@ static void set_neighbors_and_gluings(Triangulation *old_manifold);
 static void set_big_tet_neighbors_and_gluings(Tetrahedron *old_tet);
 static void set_small_tet_neighbors_and_gluings(Tetrahedron *old_tet);
 static void set_cusps(Triangulation *old_manifold, Triangulation *new_manifold);
+static FuncResult check_drilled_boundary(Triangulation *manifold);
 static void copy_old_peripheral_curves(Triangulation *old_manifold, Triangulation *new_manifold);
 static void create_new_peripheral_curves(Triangulation *old_manifold, Triangulation *new_manifold);
 static void create_new_meridian(PositionedTet ptet);
@@ -265,7 +272,7 @@ Triangulation *drill_cusp(
      *  iff the drilling curve was parallel to the (original) boundary.
      *  Cf. the discussion at the top of this file.
      */
-    if (check_Euler_characteristic_of_boundary(new_manifold) == func_failed)
+    if (check_drilled_boundary(new_manifold) == func_failed)
     {
         free_triangulation(new_manifold);
         free_extra(old_manifold);
@@ -286,6 +293,18 @@ Triangulation *drill_cusp(
      *  Free the Extra fields.
      */
     free_extra(old_manifold);
+
+    /*
+     *  Finite vertices (e.g. from 1-4 moves on the old_manifold) are
+     *  carried over unchanged.  Remove them now, so that the rest of the
+     *  kernel sees an ideal triangulation.
+     */
+    if (new_manifold->num_fake_cusps > 0)
+    {
+        compute_vertex_link_Euler_characteristics(new_manifold);
+        remove_finite_vertices(new_manifold, FALSE);
+        count_cusps(new_manifold);
+    }
 
     /*
      *  Simplify the triangulation.  (Usually it's pretty good
@@ -423,6 +442,31 @@ static void set_up_new_triangulation(
     (*new_manifold)->num_cusps          = old_manifold->num_cusps;
     (*new_manifold)->num_or_cusps       = old_manifold->num_or_cusps;
     (*new_manifold)->num_nonor_cusps    = old_manifold->num_nonor_cusps;
+    (*new_manifold)->num_fake_cusps     = old_manifold->num_fake_cusps;
+}
+
+
+/*
+ *  check_drilled_boundary() is check_Euler_characteristic_of_boundary()
+ *  allowing for finite vertices: each one is a sphere in the boundary of
+ *  the truncated triangulation, so a correct drilling has total boundary
+ *  Euler characteristic 2 * num_fake_cusps, i.e. E == T + num_fake_cusps
+ *  (see the proof in triangulations.c).  Pinching off a curve can only
+ *  increase the Euler characteristic of the boundary, as before.
+ */
+static FuncResult check_drilled_boundary(
+    Triangulation   *manifold)
+{
+    int         num_edges = 0;
+    EdgeClass   *edge;
+
+    for (edge = manifold->edge_list_begin.next;
+         edge != &manifold->edge_list_end;
+         edge = edge->next)
+        num_edges++;
+
+    return (num_edges == manifold->num_tetrahedra + manifold->num_fake_cusps) ?
+           func_OK : func_failed;
 }
 
 
@@ -681,7 +725,12 @@ static void set_cusps(
      *  later convenience.
      */
 
-    new_cusp_addresses = NEW_ARRAY(old_manifold->num_cusps, Vertex *);
+    /*
+     *  Finite vertices have negative cusp_index -1, -2, ...;
+     *  they go in slots num_cusps, num_cusps + 1, ... of the array.
+     */
+    new_cusp_addresses = NEW_ARRAY(
+        old_manifold->num_cusps + old_manifold->num_fake_cusps, Vertex *);
 
     for (old_cusp = old_manifold->vertex_list_begin.next;
          old_cusp != &old_manifold->vertex_list_end;
@@ -689,7 +738,7 @@ static void set_cusps(
     {
         new_cusp = NEW_STRUCT(Vertex);
         *new_cusp = *old_cusp;
-        new_cusp_addresses[new_cusp->cusp_index] = new_cusp;
+        new_cusp_addresses[CUSP_SLOT(old_manifold, new_cusp->cusp_index)] = new_cusp;
         INSERT_BEFORE(new_cusp, &new_manifold->vertex_list_end);
     }
 
@@ -713,7 +762,7 @@ static void set_cusps(
         if (old_tet->extra->drilling_curve_intersects_tet == FALSE)
             for (i = 0; i < 4; i++)
                 old_tet->extra->big_tet->vertex[i]
-                    = new_cusp_addresses[old_tet->vertex[i]->cusp_index];
+                    = new_cusp_addresses[CUSP_SLOT(old_manifold, old_tet->vertex[i]->cusp_index)];
         else
             for (i = 0; i < 2; i++)
             {
@@ -722,7 +771,7 @@ static void set_cusps(
                     old_tet->extra->small_tet[f]->vertex[j]
                         = (j == f) ?
                           brand_new_cusp :
-                          new_cusp_addresses[old_tet->vertex[j]->cusp_index];
+                          new_cusp_addresses[CUSP_SLOT(old_manifold, old_tet->vertex[j]->cusp_index)];
             }
 
     /*

@@ -42,6 +42,8 @@
 
 #include <stdio.h>
 
+SNAPPEA_NAMESPACE_BEGIN_SCOPE
+
 typedef struct OStream OStream;
 
 void string_stream_init(OStream *stream);
@@ -61,5 +63,7 @@ struct OStream
     size_t length;
     size_t capacity;
 };
+
+SNAPPEA_NAMESPACE_END_SCOPE
 
 #endif

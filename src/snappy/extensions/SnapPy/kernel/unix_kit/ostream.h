@@ -40,6 +40,8 @@
 #ifndef _ostream_
 #define _ostream_
 
+#include "kernel.h"
+
 #include <stdio.h>
 
 SNAPPEA_NAMESPACE_BEGIN_SCOPE

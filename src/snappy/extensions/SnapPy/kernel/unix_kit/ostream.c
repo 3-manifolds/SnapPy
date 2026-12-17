@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include <string.h>
 
+SNAPPEA_NAMESPACE_BEGIN_SCOPE
+
 void string_stream_init(OStream *s)
 {
     s->file = NULL;
@@ -76,3 +78,5 @@ void ostream_printf(OStream *s, const char * format, ...)
         s->buffer = new_buffer;
     }
 }
+
+SNAPPEA_NAMESPACE_END_SCOPE

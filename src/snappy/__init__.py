@@ -301,6 +301,7 @@ known_manifold_packages = [('snappy_manifolds', True),
                            ('snappy_15_knots', False),
                            ('nonexistent_manifolds', False),
                            ('snappy_11_tets', False),
+                           ('snappy_12_tets', False),
                            ('snappy_16_knots', False),
                            ('plausible_knots', False)]
 

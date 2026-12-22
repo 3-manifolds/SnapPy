@@ -2,8 +2,8 @@
 requires = ["setuptools", "wheel", "cython"]
 
 [tool.cibuildwheel]
-build = "cp38* cp39* cp310* cp311* cp312* cp313* cp314*"
-skip = "*musllinux* cp313t* cp314t* cp38-manylinux_aarch64"
+build = "cp39* cp310* cp311* cp312* cp313* cp314* cp315*"
+skip = "*musllinux* cp314t* cp315t*"
 test-command = "python -m snappy.test --skip-gui"
 environment = { SNAPPY_ALWAYS_BUILD_CYOPENGL="True" }
 before-test = [
